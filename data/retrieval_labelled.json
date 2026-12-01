@@ -1,0 +1,158 @@
+{
+  "about": "Hand-labelled retrieval set for grounded-rag-engine. Labels were written by hand against the corpus below, not produced by the retriever. Every unanswerable question was chosen to share vocabulary with the corpus, which is where a lexical retriever is most likely to answer something it cannot support.",
+  "labelled_by": "Leonard Kipchumba",
+  "corpus": [
+    {
+      "id": "returns-policy",
+      "text": "Customers may return unopened items within thirty days of delivery. Opened items are accepted only if faulty. Refunds go to the original payment method and take five to ten working days to appear."
+    },
+    {
+      "id": "delivery-policy",
+      "text": "Standard delivery takes three to five working days. Express delivery is next day. Cash on delivery is available for orders under fifty thousand."
+    },
+    {
+      "id": "warranty-policy",
+      "text": "Solar panels carry a ten year product warranty. Inverters carry five years. Warranty claims require the original invoice."
+    },
+    {
+      "id": "refund-escalation",
+      "text": "If a refund has not arrived after ten working days, the support desk opens a payment trace with finance. The trace is reviewed every two working days."
+    },
+    {
+      "id": "delivery-rates",
+      "text": "Standard delivery costs three hundred shillings per day per rider. Express delivery costs five hundred and fifty shillings per day per rider."
+    },
+    {
+      "id": "cod-reconciliation",
+      "text": "Cash collected on delivery is remitted by the rider on the next working day. A shortfall is logged as a settlement exception and reviewed by the finance desk."
+    },
+    {
+      "id": "account-security",
+      "text": "A password reset link expires after thirty minutes. Accounts locked after five failed attempts are unlocked by the support desk within one working day."
+    },
+    {
+      "id": "data-retention",
+      "text": "Order records are kept for seven years for tax purposes. Support chat transcripts are kept for two years and then deleted."
+    }
+  ],
+  "queries": [
+    {
+      "id": "q01-opened-item",
+      "question": "can I return an item that has been opened",
+      "relevant": ["returns-policy"]
+    },
+    {
+      "id": "q02-refund-timing",
+      "question": "how long do refunds take to reach my payment method",
+      "relevant": ["returns-policy"]
+    },
+    {
+      "id": "q03-refund-missing",
+      "question": "my refund has not arrived after ten working days",
+      "relevant": ["refund-escalation"]
+    },
+    {
+      "id": "q04-express-speed",
+      "question": "how fast is express delivery",
+      "relevant": ["delivery-policy"]
+    },
+    {
+      "id": "q05-cod-limit",
+      "question": "is cash on delivery available for a large order",
+      "relevant": ["delivery-policy"]
+    },
+    {
+      "id": "q06-inverter-warranty",
+      "question": "what warranty covers the inverter",
+      "relevant": ["warranty-policy"]
+    },
+    {
+      "id": "q07-warranty-claim",
+      "question": "what do I need to make a warranty claim",
+      "relevant": ["warranty-policy"]
+    },
+    {
+      "id": "q08-rider-rate",
+      "question": "how much does standard delivery cost per day per rider",
+      "relevant": ["delivery-rates"]
+    },
+    {
+      "id": "q09-cash-shortfall",
+      "question": "what happens when a rider remits less cash than collected",
+      "relevant": ["cod-reconciliation"]
+    },
+    {
+      "id": "q10-reset-link",
+      "question": "how long is a password reset link valid",
+      "relevant": ["account-security"]
+    },
+    {
+      "id": "q11-locked-account",
+      "question": "my account is locked after failed attempts",
+      "relevant": ["account-security"]
+    },
+    {
+      "id": "q12-retention",
+      "question": "how long are order records kept for tax",
+      "relevant": ["data-retention"]
+    },
+    {
+      "id": "q13-chat-retention",
+      "question": "how long do you keep support chat transcripts",
+      "relevant": ["data-retention"]
+    },
+    {
+      "id": "q14-two-documents",
+      "question": "do opened items get a refund and how long does that refund take",
+      "relevant": ["returns-policy", "refund-escalation"],
+      "note": "deliberately needs both documents; recall@3 is where this one should show"
+    },
+    {
+      "id": "q15-paraphrase-no-overlap",
+      "question": "give me my money back",
+      "relevant": ["returns-policy"],
+      "note": "shares no content word with the corpus: lexical retrieval should fail here, and that is the point of keeping it"
+    },
+    {
+      "id": "u01-ceo",
+      "question": "who is the chief executive officer",
+      "unanswerable": true
+    },
+    {
+      "id": "u02-holiday",
+      "question": "are you open on public holidays",
+      "unanswerable": true,
+      "note": "shares working-day vocabulary with three documents"
+    },
+    {
+      "id": "u03-stock",
+      "question": "is the inverter in stock in Nairobi",
+      "unanswerable": true,
+      "note": "shares the product name with the warranty document"
+    },
+    {
+      "id": "u04-discount",
+      "question": "what discount do you give for bulk delivery orders",
+      "unanswerable": true,
+      "note": "shares delivery and order vocabulary with four documents"
+    },
+    {
+      "id": "u05-card-fees",
+      "question": "what card processing fee do you charge on refunds",
+      "unanswerable": true,
+      "note": "shares refund vocabulary with two documents"
+    },
+    {
+      "id": "u06-api",
+      "question": "do you have an API for order status",
+      "unanswerable": true,
+      "note": "shares order vocabulary with three documents"
+    },
+    {
+      "id": "u07-invoice-copy",
+      "question": "can you email me a copy of my original invoice",
+      "unanswerable": true,
+      "note": "mentions the invoice the warranty document requires, but nothing says it can be reissued"
+    }
+  ]
+}

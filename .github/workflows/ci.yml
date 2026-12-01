@@ -24,3 +24,8 @@ jobs:
           ruff check .
       - name: Test
         run: python -m pytest -q
+      - name: Gate on the hand-labelled retrieval numbers
+        # The demo suite is 5 cases; this is the measurement. The floors below are
+        # the values measured when this step was added, so a change that makes
+        # retrieval worse fails here instead of only showing up in a README.
+        run: python retrieval_eval.py --min-recall 0.93 --min-mrr 0.93

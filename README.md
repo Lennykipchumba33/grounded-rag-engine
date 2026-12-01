@@ -21,6 +21,10 @@ This engine separates four things that fail separately:
 
 `abstention` is the one nobody publishes. It is the one that decides whether a system is safe to put in front of a user.
 
+The five-case suite in `demo.py` is a smoke test, not a measurement — one wrong
+abstention moves it by 20 points. The real numbers come from a hand-labelled set
+of 22 questions, reported below.
+
 ## Architecture
 
 ```text
@@ -49,8 +53,9 @@ Three properties hold by construction:
 python -m venv .venv
 source .venv/bin/activate          # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-python -m pytest -q                # 34 tests
+python -m pytest -q                # 51 tests
 python demo.py                     # scorecard, then two questions
+python retrieval_eval.py           # hand-labelled retrieval numbers and the floor sweep
 ```
 
 `demo.py` prints:
@@ -62,6 +67,55 @@ recall 1.00 | top1 1.00 | abstention 1.00 | overall 1.00
 ```
 
 then a grounded answer with its evidence trail, and an abstention for a question the corpus does not cover.
+
+## Measured on hand-labelled data
+
+`data/retrieval_labelled.json` is 8 documents and 22 questions — 15 answerable,
+7 deliberately unanswerable — with the relevant documents written down by hand.
+Every unanswerable question was chosen to **share vocabulary with the corpus**,
+because that is where a lexical retriever is most likely to answer something it
+cannot support. `python retrieval_eval.py` prints:
+
+```text
+== retrieval (hand-labelled) ==
+queries 22 | answerable 15 | unanswerable 7
+recall@1 0.93 | recall@3 0.93 | recall@5 0.93 | mrr 0.93 | top1-chunk 0.93
+not retrieved at all: q15-paraphrase-no-overlap
+
+== floor sweep ==
+floor  answer rate  wrong answers  precision
+ 0.20         0.93           0.43       0.82
+ 0.25         0.93           0.43       0.82
+ 0.30         0.93           0.29       0.88
+ 0.35         0.93           0.29       0.88
+ 0.40         0.87           0.29       0.87
+ 0.50         0.87           0.29       0.87
+```
+
+Read honestly, that table says three things, and two of them are uncomfortable:
+
+1. **Ranking is not the problem on this corpus.** The one question it misses is
+   `q15` ("give me my money back"), which shares no content word with any
+   document. That is the lexical retriever's known failure mode, and it is in the
+   set on purpose rather than removed to make the number look better.
+2. **The default floor of 0.35 lets through 29% of the questions that should have
+   been declined** — `u04`, `u07`, and at 0.20 two more. Those questions are
+   answered from a document that does not contain the answer, which is exactly the
+   failure the abstention machinery exists to prevent. The floor cannot separate
+   them because the score is term overlap, not calibration.
+3. **The sweep barely moves.** Going from 0.20 to 0.50 buys 14 points of
+   precision and costs 6 points of answer rate, and the wrong-answer rate plateaus
+   at 0.29 rather than reaching zero. A threshold is not the fix; a better
+   relevance signal is. That is the next piece of work, and it is why the
+   `min_score` floor is documented as a setting rather than a probability.
+
+The precision column is why a floor that answers nothing is not a win: it would
+read `precision 1.00` with `answer rate 0.00`. Both numbers are always printed
+together, and `test_a_floor_that_answers_nothing_has_zero_precision_not_one` pins
+that.
+
+`retrieval_eval.py` exits non-zero on `--min-recall` / `--min-mrr`, so CI gates on
+the measurement rather than on a demo:
 
 ## Using it
 
@@ -95,14 +149,18 @@ print(to_markdown(assets, audit(assets)))
 
 ## Test coverage
 
-34 tests across four files, all run in CI on Python 3.10, 3.11 and 3.12 with ruff:
+51 tests across five files, all run in CI on Python 3.10, 3.11 and 3.12 with ruff:
 
 - `test_pipeline.py` chunking, tokenisation, whitespace handling, overlap correctness
 - `test_rag_engine.py` retrieval ranking, source attachment, abstention paths, citation rendering
 - `test_eval_suite.py` the four metrics, the high-floor failure mode, empty input
 - `test_licenses.py` permissive, copyleft, non-commercial, missing and unrecognised licences
+- `test_retrieval_eval.py` the hand-labelled metrics themselves: rank-2 is not rank-1, a
+  query with no overlap scores zero, recall@k is monotone, precision is not 1.00 for a
+  floor that answers nothing, and a label pointing at a document that does not exist is
+  rejected rather than silently ignored
 
-The abstention tests are the important ones. `test_abstains_when_nothing_clears_the_bar` asserts that the model is **never called** when retrieval fails, which is an assertion about control flow rather than output.
+The abstention tests are the important ones. `test_abstains_when_nothing_clears_the_bar` asserts that the model is **never called** when retrieval fails, which is an assertion about control flow rather than output. The eval tests are the second most important: a metric that silently returns 1.00 is worse than no metric, so each one constructs a case whose right answer is known by hand.
 
 ## Limitations
 
@@ -111,7 +169,8 @@ These are real and worth stating plainly.
 - **Retrieval is lexical.** Term overlap with length normalisation, not embeddings. It is fast, inspectable and has no dependencies, but it will miss paraphrases that share no vocabulary. Swapping in a vector store means implementing three methods on `Index`.
 - **The generator here is a stub.** `demo.py` and the tests use a placeholder in place of an LLM so the retrieval logic is what is being measured. Wiring a real model in is one function.
 - **The corpus is small and synthetic.** It is a support-desk example built to exercise the failure modes. No claims are made about performance on a real document set.
-- **Scoring is term-frequency, not calibrated.** The `min_score` floor is a setting, not a probability. The eval suite measures what happens at different floors rather than assuming one is correct.
+- **Scoring is term-frequency, not calibrated.** The `min_score` floor is a setting, not a probability. The sweep above measures what happens at different floors rather than assuming one is correct, and it shows the floor cannot reach a zero wrong-answer rate on this corpus.
+- **The hand-labelled set is small and single-annotator.** 22 questions labelled by one person, so there is no inter-annotator agreement to report and no confidence interval worth quoting. It is enough to show the failure modes and not enough to claim a performance level.
 - **No chunk reranking, no query rewriting, no hybrid search.** Each would help and none is implemented.
 - **Single process, in memory.** No persistence, no concurrency, no large-corpus path.
 
