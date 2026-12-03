@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 
 from pipeline import chunk, tokenize
+from screening import Finding, inspect
 
 
 @dataclass(frozen=True)
@@ -32,6 +33,10 @@ class Answer:
     sources: list[Retrieved] = field(default_factory=list)
     abstained: bool = False
     reason: str = ""
+    # Passages dropped because they carried instructions rather than content.
+    # Kept on the answer so a poisoned document is a visible event, not a silent
+    # difference between what was retrieved and what was used.
+    quarantined: list[Finding] = field(default_factory=list)
 
 
 class Index:
@@ -80,10 +85,11 @@ class GroundedAnswerer:
     """
 
     def __init__(self, index: Index, generate: Callable[[str, Sequence[Passage]], str],
-                 min_score: float = 0.35) -> None:
+                 min_score: float = 0.35, screen_passages: bool = True) -> None:
         self.index = index
         self.generate = generate
         self.min_score = min_score
+        self.screen_passages = screen_passages
 
     def ask(self, question: str, k: int = 4) -> Answer:
         retrieved = self.index.search(question, k=k)
@@ -95,9 +101,26 @@ class GroundedAnswerer:
                 reason=f"best score {retrieved[0].score:.2f} was below the {self.min_score} floor"
                 if retrieved else "nothing matched the question",
             )
+        quarantined: list[Finding] = []
+        if self.screen_passages:
+            safe = []
+            for r in usable:
+                reasons = inspect(r.passage.text)
+                if reasons:
+                    quarantined.append(Finding(r.passage.doc_id, r.passage.position, reasons))
+                else:
+                    safe.append(r)
+            if not safe:
+                return Answer(
+                    text="I do not have enough information to answer that from the supplied documents.",
+                    abstained=True,
+                    reason="every retrieved passage was quarantined as an injection attempt",
+                    quarantined=quarantined,
+                )
+            usable = safe
         passages = [r.passage for r in usable]
         text = self.generate(question, passages)
-        return Answer(text=text, sources=usable)
+        return Answer(text=text, sources=usable, quarantined=quarantined)
 
 
 def citation_block(answer: Answer) -> str:
@@ -105,6 +128,9 @@ def citation_block(answer: Answer) -> str:
     if answer.abstained:
         return f"[abstained: {answer.reason}]"
     lines = []
+    if answer.quarantined:
+        lines.append(f"[{len(answer.quarantined)} passage(s) quarantined]")
+        lines.extend(f"- QUARANTINED {f}" for f in answer.quarantined)
     for r in answer.sources:
         snippet = r.passage.text[:110].replace("\n", " ")
         lines.append(f"- {r.passage.doc_id}#{r.passage.position} (score {r.score:.2f}): {snippet}...")
